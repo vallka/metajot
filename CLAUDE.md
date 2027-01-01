@@ -84,8 +84,9 @@ the table plus what's already embedded in the files, so a folder reopened later 
 
 **[config.py](src/metajot/config.py)** builds a module-level `settings` singleton at import time,
 used by `ai.py`, layering: built-in defaults (the default system prompt ships in
-[data/system_prompt.txt](src/metajot/data/system_prompt.txt)) < `./config.toml` (legacy,
-cwd-relative) < the per-user `config.toml` (`user_config_dir()`, e.g. `%LOCALAPPDATA%\MetaJot`).
+[data/system_prompt.txt](src/metajot/data/system_prompt.txt)) < the per-user `config.toml`
+(`user_config_dir()`, e.g. `%LOCALAPPDATA%\MetaJot`). A `config.toml` in the working directory is
+not read.
 Model, base URL and API key are kept per AI provider (`[ai.providers.<id>]`; the providers are
 defined in [providers.py](src/metajot/providers.py)), and the older flat `[ai]` layout is converted
 by `_normalize_ai()`. The API key comes from the provider's env var (e.g. `OPENAI_API_KEY`) > the
@@ -102,9 +103,8 @@ saves the key via `keyring` and the rest via `save_ai_settings()` (`tomli-w`), t
 
 ### Gotchas
 
-- `PROJECT_CONFIG_PATH` (`./config.toml`) is resolved against the **current working directory**,
-  so it only applies when the app is started from the project root. Settings from the dialog
-  live in the per-user config and don't depend on the cwd.
+- A `[prompts] system_prompt` in the user `config.toml` replaces the built-in prompt entirely, so
+  edits to `data/system_prompt.txt` have no effect while it's set.
 - `iptcinfo3`'s `IPTCInfo.save()` writes the new data directly back to the original file path,
   moving the *previous* version to `<filename>~` as a backup by default (the reverse of what the
   name suggests at a glance). `write_metadata()` passes `options=["overwrite"]` to skip that

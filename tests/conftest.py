@@ -34,8 +34,8 @@ class MemoryKeyring(KeyringBackend):
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
-    """Keeps tests away from the real credential store, user config folder,
-    project config.toml and API key env vars."""
+    """Keeps tests away from the real credential store, user config folder
+    and API key env vars."""
     previous = keyring.get_keyring()
     keyring.set_keyring(MemoryKeyring())
     monkeypatch.setenv("METAJOT_CONFIG_DIR", str(tmp_path / "user"))

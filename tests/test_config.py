@@ -16,15 +16,16 @@ def test_load_config_without_any_files_uses_defaults():
     assert loaded.prompts.system_prompt == config.default_system_prompt()
 
 
-def test_user_config_overrides_project_config(isolated):
+def test_config_in_working_directory_is_ignored(isolated):
+    # It used to be read, so an old copy of the prompt there silently
+    # replaced the built-in one.
     (isolated / "config.toml").write_text(
-        '[ai]\nmodel = "project-model"\nmax_image_dimension = 800\n'
+        '[ai]\nmodel = "m"\napi_key = "k"\n[prompts]\nsystem_prompt = "Old"\n'
     )
-    config.save_ai_settings("openai", {"openai": {"model": "user-model"}}, 900)
-
     loaded = config.load_config()
-    assert loaded.ai.model == "user-model"
-    assert loaded.ai.max_image_dimension == 900
+    assert loaded.ai.model == config.DEFAULT_MODEL
+    assert loaded.ai.api_key is None
+    assert loaded.prompts.system_prompt == config.default_system_prompt()
 
 
 def test_save_ai_settings_keeps_other_sections(isolated):
@@ -44,8 +45,8 @@ def test_save_ai_settings_keeps_other_sections(isolated):
     assert "api_key" not in user_path.read_text()
 
 
-def test_api_key_precedence(isolated, monkeypatch):
-    (isolated / "config.toml").write_text('[ai]\napi_key = "file-key"\n')
+def test_api_key_precedence(monkeypatch):
+    _write_user_config('[ai]\napi_key = "file-key"\n')
     assert config.load_config().ai.api_key_source == "config"
 
     config.set_stored_api_key("stored-key")

@@ -6,13 +6,9 @@
 - Other settings live in a per-user config.toml (see user_config_dir()),
   editable via the Settings dialog or by hand.
 - UI state (e.g. the last opened folder) lives in state.json next to it.
-- A config.toml in the current working directory (the original, pre-GUI
-  setup) is still read as a lower-priority fallback, so existing setups keep
-  working.
 
-Precedence for each setting: built-in default < ./config.toml < user
-config.toml. For the API key: the provider's env var (e.g. OPENAI_API_KEY) >
-credential store > config.toml files.
+The user config.toml overrides the built-in defaults. For the API key: the
+provider's env var (e.g. OPENAI_API_KEY) > credential store > config.toml.
 
 Each AI provider (see providers.py) has its own model, base URL and API key,
 so switching between providers loses nothing:
@@ -45,10 +41,6 @@ from metajot.usage import ModelPrice
 
 APP_NAME = "MetaJot"
 KEYRING_SERVICE = "MetaJot"
-
-# The original project-root config.toml, resolved against the current
-# working directory at runtime.
-PROJECT_CONFIG_PATH = Path("config.toml")
 
 DEFAULT_MODEL = PROVIDERS[DEFAULT_PROVIDER].default_model
 DEFAULT_MAX_IMAGE_DIMENSION = 1024
@@ -214,26 +206,12 @@ def _price_override(ai_data: dict[str, Any]) -> Optional[ModelPrice]:
     )
 
 
-def load_config(
-    project_config_path: Path = PROJECT_CONFIG_PATH,
-    user_path: Optional[Path] = None,
-) -> AppConfig:
-    """Loads settings, layering the user config.toml over ./config.toml over
-    the built-in defaults, and resolves the API key (see module docstring)."""
-    user_path = user_path or user_config_path()
-    layers = [_read_toml(project_config_path), _read_toml(user_path)]
-
-    ai_data: dict[str, Any] = {}
-    providers: dict[str, dict[str, Any]] = {}
-    prompts_data: dict[str, Any] = {}
-    for layer in layers:
-        ai = _normalize_ai(
-            layer.get("ai", {}), ai_data.get("provider", DEFAULT_PROVIDER)
-        )
-        for name, values in ai.pop("providers").items():
-            providers.setdefault(name, {}).update(values)
-        ai_data.update(ai)
-        prompts_data.update(layer.get("prompts", {}))
+def load_config(user_path: Optional[Path] = None) -> AppConfig:
+    """Loads settings, layering the user config.toml over the built-in
+    defaults, and resolves the API key (see module docstring)."""
+    data = _read_toml(user_path or user_config_path())
+    ai_data = _normalize_ai(data.get("ai", {}), DEFAULT_PROVIDER)
+    providers: dict[str, dict[str, Any]] = ai_data["providers"]
 
     provider = PROVIDERS[ai_data.get("provider", DEFAULT_PROVIDER)]
     own = providers.get(provider.id, {})
@@ -250,13 +228,13 @@ def load_config(
     )
 
     key, source = resolve_api_key(provider.id, own.get("api_key"))
-    if not key and not any("provider" in layer.get("ai", {}) for layer in layers):
+    if not key and "provider" not in data.get("ai", {}):
         # Settings from before there were providers: the only key there was
         # is used with whatever base URL is set, until Settings are saved.
         key, source = resolve_api_key(DEFAULT_PROVIDER)
     app_config.ai.api_key, app_config.ai.api_key_source = key, source
 
-    if prompt := (prompts_data.get("system_prompt") or "").strip():
+    if prompt := (data.get("prompts", {}).get("system_prompt") or "").strip():
         app_config.prompts.system_prompt = prompt
 
     return app_config

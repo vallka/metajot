@@ -94,14 +94,12 @@ def test_config_price_override(tmp_path):
     user.write_text(
         "[ai]\ninput_price = 0.5\noutput_price = 3\n", encoding="utf-8"
     )
-    config = load_config(project_config_path=tmp_path / "none.toml", user_path=user)
+    config = load_config(user_path=user)
     assert config.ai.price_override == ModelPrice(
         input=0.5, cached_input=0.5, output=3.0
     )
 
 
 def test_config_no_price_override_by_default(tmp_path):
-    config = load_config(
-        project_config_path=tmp_path / "none.toml", user_path=tmp_path / "none2.toml"
-    )
+    config = load_config(user_path=tmp_path / "none.toml")
     assert config.ai.price_override is None

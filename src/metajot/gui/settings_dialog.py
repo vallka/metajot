@@ -253,7 +253,7 @@ class SettingsDialog(QDialog):
     def _load_draft(self) -> ProviderDraft:
         """The saved values of the current provider."""
         # Pre-filled only with the key stored by this dialog - one coming
-        # from an env var or a config.toml file is managed there instead.
+        # from an env var or the config.toml file is managed there instead.
         api_key = config.get_stored_api_key(self._provider_id) or ""
         current = self._provider_id == settings.ai.provider
         if not api_key and current and settings.ai.api_key_source == "keyring":
@@ -312,7 +312,7 @@ class SettingsDialog(QDialog):
             )
         if source == "config":
             return (
-                "Currently using the api_key from a config.toml file. A key "
+                "Currently using the api_key from the config.toml file. A key "
                 "entered here takes priority over it."
             )
         if url := self.provider.key_url:

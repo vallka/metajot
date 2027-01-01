@@ -82,8 +82,8 @@ uv run ruff check --fix src tests
 
 ## Gotchas
 
-- A `config.toml` in the current working directory (the original setup, see
-  `config.toml.example`) is still read, as a fallback below the per-user settings file, so
-  its values only apply when the app is started from that folder.
+- Settings are read only from the per-user `config.toml`, not from the current working directory.
+  `config.toml.example` shows what can be set there by hand, e.g. your own system prompt, which
+  replaces the built-in one entirely.
 - `tests/fixtures/` contains real sample `.jpg` photos used for manual end-to-end verification —
   processing that folder mutates those files' embedded metadata in place.
