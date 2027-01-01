@@ -62,6 +62,8 @@ Since it's saved into the file, you can reopen a processed folder later, tick a 
 saved in the photo too (by **Write Metadata**), so it's still set when the folder is reopened. Editorial rows get an
 AP/Reuters-style dateline in the Shutterstock description
 (`"City, State/Country - Month Day Year: Description"`) and are marked Editorial in the CSV.
+Tick **Editorial** before processing if the AI may name visible brands; otherwise it is told to leave
+them out, as stock sites require for commercial photos.
 
 ## Development
 

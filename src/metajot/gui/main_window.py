@@ -36,6 +36,7 @@ from metajot.exporter import (
     ExportRecord,
     export_adobe_stock_csv,
     export_shutterstock_csv,
+    shutterstock_issues,
 )
 from metajot.gui.detail_dialog import DetailDialog
 from metajot.gui.row_state import RowState, load_thumbnail
@@ -528,7 +529,7 @@ class MainWindow(QMainWindow):
                 # Unsaved edits are given to the AI instead of what's in
                 # the file, so e.g. corrected keywords count straight away.
                 context = state.context_metadata() if state.edited else None
-                jobs.append((index, state.path, context))
+                jobs.append((index, state.path, context, state.editorial))
         if not jobs:
             return
 
@@ -536,7 +537,7 @@ class MainWindow(QMainWindow):
         # title/description/keywords/categories replace them.
         overwritten = [
             self.rows[index].path.name
-            for index, _, _ in jobs
+            for index, _, _, _ in jobs
             if self.rows[index].edited and self.rows[index].processed
         ]
         if overwritten:
@@ -808,13 +809,30 @@ class MainWindow(QMainWindow):
         export_adobe_stock_csv(records, self.directory / "adobe_stock.csv")
         export_shutterstock_csv(records, self.directory / "shutterstock.csv")
 
+        warnings: list[str] = []
         if editorial_unresolved:
+            warnings.append(
+                "No location or date could be resolved for the following "
+                "photos, so they were exported as commercial, without the "
+                "editorial dateline. Check that they don't name any brands:\n"
+                + "\n".join(editorial_unresolved)
+            )
+        limit_issues = [
+            f"{record.filename}: {'; '.join(issues)}"
+            for record in records
+            if (issues := shutterstock_issues(record))
+        ]
+        if limit_issues:
+            warnings.append(
+                "These photos don't meet Shutterstock's limits:\n"
+                + "\n".join(limit_issues)
+            )
+        if warnings:
             QMessageBox.warning(
                 self,
-                "Editorial dateline not applied",
-                "No location or date could be resolved for the following "
-                "photos, so they were exported without the editorial "
-                "dateline:\n" + "\n".join(editorial_unresolved),
+                "Exported with warnings",
+                f"Exported CSVs for {len(records)} image(s).\n\n"
+                + "\n\n".join(warnings),
             )
         else:
             QMessageBox.information(

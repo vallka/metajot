@@ -92,6 +92,18 @@ RATE_LIMIT_BACKOFF_SECONDS = 5.0
 MAX_TITLE_CHARS = 200
 MAX_KEYWORDS = 49
 
+# Every request states the photo's usage, so the trademark rule also applies
+# when the user has replaced the system prompt in config.toml.
+COMMERCIAL_USAGE = (
+    "Usage: commercial. Do not put brand names, product names, company names "
+    "or other trademarks in the title, description or keywords, even if they "
+    "are visible in the image or present in the existing metadata."
+)
+EDITORIAL_USAGE = (
+    "Usage: editorial. Brand and product names may be used where they are "
+    "clearly visible and relevant."
+)
+
 
 class AIResponse(BaseModel):
     # These analysis fields are generated before title/description/keywords
@@ -189,28 +201,9 @@ def encode_image(image_path: Path, max_dimension: int) -> str:
         return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
-def generate_metadata(
-    image_path: Path, current_meta: ImageMetadata
-) -> Tuple[AIResponse, TokenUsage]:
-    """
-    Sends the image and its current metadata to the configured AI model
-    to generate a new optimized title, description, and keywords. Also
-    returns the request's token usage and estimated cost.
-    """
-    if not settings.ai.api_key:
-        raise ValueError(
-            "OpenAI API key is missing. Set it in Settings, or via the "
-            "OPENAI_API_KEY env var."
-        )
-
-    client = OpenAI(
-        api_key=settings.ai.api_key,
-        base_url=settings.ai.base_url,
-    )
-
-    base64_image = encode_image(image_path, settings.ai.max_image_dimension)
-
-    # Construct context from existing metadata
+def build_user_prompt(current_meta: ImageMetadata, editorial: bool = False) -> str:
+    """The text sent along with the image: the photo's usage (which decides
+    whether brands may be named) and its existing metadata as context."""
     context_lines = []
     if current_meta.title:
         context_lines.append(f"Current Title: {current_meta.title}")
@@ -227,9 +220,37 @@ def generate_metadata(
         )
 
     prompt = "Please analyze this image and generate the requested metadata."
+    prompt += "\n\n" + (EDITORIAL_USAGE if editorial else COMMERCIAL_USAGE)
     if context_lines:
-        prompt += "\n\nConsider the following existing metadata embedded in the photo:\n"
+        prompt += "\n\nConsider the following existing metadata "
+        prompt += "embedded in the photo:\n"
         prompt += "\n".join(context_lines)
+    return prompt
+
+
+def generate_metadata(
+    image_path: Path, current_meta: ImageMetadata, editorial: bool = False
+) -> Tuple[AIResponse, TokenUsage]:
+    """
+    Sends the image and its current metadata to the configured AI model
+    to generate a new optimized title, description, and keywords. Brands
+    may only be named for editorial photos. Also
+    returns the request's token usage and estimated cost.
+    """
+    if not settings.ai.api_key:
+        raise ValueError(
+            "OpenAI API key is missing. Set it in Settings, or via the "
+            "OPENAI_API_KEY env var."
+        )
+
+    client = OpenAI(
+        api_key=settings.ai.api_key,
+        base_url=settings.ai.base_url,
+    )
+
+    base64_image = encode_image(image_path, settings.ai.max_image_dimension)
+
+    prompt = build_user_prompt(current_meta, editorial)
 
     messages = [
         {

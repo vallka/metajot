@@ -21,10 +21,11 @@ class ProcessingWorker(QThread):
     image_failed = Signal(int, str)
     finished_all = Signal()
 
-    def __init__(self, jobs: list[tuple[int, Path, Optional[ImageMetadata]]]):
-        """Each job is (index, path, context): context is the metadata to
+    def __init__(self, jobs: list[tuple[int, Path, Optional[ImageMetadata], bool]]):
+        """Each job is (index, path, context, editorial): context is the metadata to
         give the AI instead of what's in the file - e.g. unsaved edits made
-        in the GUI - or None to read it from the file."""
+        in the GUI - or None to read it from the file.
+        editorial tells the AI whether brands may be named."""
         super().__init__()
         self.jobs = jobs
         self.stop_requested = False
@@ -33,7 +34,7 @@ class ProcessingWorker(QThread):
         self.stop_requested = True
 
     def run(self) -> None:
-        for index, path, context in self.jobs:
+        for index, path, context, editorial in self.jobs:
             if self.stop_requested:
                 break
             self.image_started.emit(index)
@@ -41,7 +42,9 @@ class ProcessingWorker(QThread):
                 current_meta: ImageMetadata = context or read_metadata(path)
                 ai_data: AIResponse
                 usage: TokenUsage
-                ai_data, usage = generate_metadata(path, current_meta)
+                ai_data, usage = generate_metadata(
+                    path, current_meta, editorial
+                )
                 self.image_done.emit(index, current_meta, ai_data, usage)
             except Exception as e:
                 self.image_failed.emit(index, str(e))

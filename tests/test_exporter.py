@@ -1,6 +1,10 @@
 import csv
 
-from metajot.exporter import ExportRecord, export_shutterstock_csv
+from metajot.exporter import (
+    ExportRecord,
+    export_shutterstock_csv,
+    shutterstock_issues,
+)
 
 
 def _read_csv(path):
@@ -56,3 +60,25 @@ def test_export_shutterstock_csv_editorial_column_no_by_default(tmp_path):
 
     rows = _read_csv(output)
     assert rows[1][-1] == "No"
+
+
+def _record(description: str, keyword_count: int) -> ExportRecord:
+    return ExportRecord(
+        filename="a.jpg",
+        title="T",
+        description=description,
+        keywords=[f"k{i}" for i in range(keyword_count)],
+        adobe_category_id="1",
+        shutterstock_categories=["Nature"],
+    )
+
+
+def test_shutterstock_issues_none_at_the_limits():
+    assert shutterstock_issues(_record("x" * 2048, 7)) == []
+
+
+def test_shutterstock_issues_reports_both_limits():
+    issues = shutterstock_issues(_record("x" * 2049, 6))
+    assert len(issues) == 2
+    assert "at least 7" in issues[0]
+    assert "at most 2048" in issues[1]

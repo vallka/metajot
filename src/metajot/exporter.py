@@ -3,6 +3,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List
 
+# Shutterstock's published limits (Content Publishing Standards: Contextual
+# Metadata). The description limit includes the editorial dateline.
+SHUTTERSTOCK_MAX_DESCRIPTION_CHARS = 2048
+SHUTTERSTOCK_MIN_KEYWORDS = 7
+
 
 @dataclass
 class ExportRecord:
@@ -15,6 +20,22 @@ class ExportRecord:
     # Whether this photo's description was formatted as an AP/Reuters-style
     # editorial dateline - drives Shutterstock's own "Editorial" CSV column.
     editorial: bool = False
+
+
+def shutterstock_issues(record: ExportRecord) -> List[str]:
+    """Which of Shutterstock's limits a record breaks, as short messages."""
+    issues = []
+    if len(record.keywords) < SHUTTERSTOCK_MIN_KEYWORDS:
+        issues.append(
+            f"{len(record.keywords)} keyword(s), "
+            f"at least {SHUTTERSTOCK_MIN_KEYWORDS} needed"
+        )
+    if len(record.description) > SHUTTERSTOCK_MAX_DESCRIPTION_CHARS:
+        issues.append(
+            f"description is {len(record.description)} characters, "
+            f"at most {SHUTTERSTOCK_MAX_DESCRIPTION_CHARS} allowed"
+        )
+    return issues
 
 
 def export_adobe_stock_csv(records: List[ExportRecord], output_path: Path) -> None:

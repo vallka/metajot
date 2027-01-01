@@ -3,6 +3,7 @@ from metajot.ai import (
     AIResponse,
     ShutterstockCategory,
     build_shutterstock_description,
+    build_user_prompt,
     resolve_editorial_dateline,
     resolve_location,
 )
@@ -113,3 +114,21 @@ def test_resolve_location_ignores_guess_for_a_different_city():
     meta = ImageMetadata(iptc_city="Kirkcaldy")
     guess = Location(city="Edinburgh", country="UK")
     assert resolve_location(meta, guess) == Location(city="Kirkcaldy")
+
+
+def test_user_prompt_bans_brands_unless_editorial():
+    commercial = build_user_prompt(ImageMetadata())
+    editorial = build_user_prompt(ImageMetadata(), editorial=True)
+    assert "Usage: commercial. Do not put brand names" in commercial
+    assert "Usage: editorial." in editorial
+    assert "Usage: commercial" not in editorial
+
+
+def test_user_prompt_includes_existing_metadata():
+    meta = ImageMetadata(
+        title="Harbour", keywords=["boat", "sea"], iptc_city="Edinburgh"
+    )
+    prompt = build_user_prompt(meta)
+    assert "Current Title: Harbour" in prompt
+    assert "Current Keywords: boat, sea" in prompt
+    assert "Known Location: Edinburgh" in prompt

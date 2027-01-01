@@ -24,6 +24,11 @@ from metajot.ai import (
     MAX_TITLE_CHARS,
     AdobeStockCategory,
     ShutterstockCategory,
+    build_shutterstock_description,
+)
+from metajot.exporter import (
+    SHUTTERSTOCK_MAX_DESCRIPTION_CHARS,
+    SHUTTERSTOCK_MIN_KEYWORDS,
 )
 from metajot.gui.row_state import ADOBE_CATEGORY_NAMES_BY_ID, RowState, load_thumbnail
 from metajot.location import Location, format_editorial_date
@@ -102,7 +107,9 @@ class DetailDialog(QDialog):
         self.editorial_check = QCheckBox("Editorial use")
         self.editorial_check.setToolTip(
             "Formats the Shutterstock description as an editorial dateline "
-            "when exporting CSVs. Same as the Editorial checkbox in the list."
+            "when exporting CSVs, and lets the AI name visible brands if it's "
+            "ticked before processing. Same as the Editorial checkbox in the "
+            "list."
         )
         form.addRow("Filename:", self.filename_edit)
         form.addRow("Status:", self.status_edit)
@@ -115,7 +122,9 @@ class DetailDialog(QDialog):
 
         self.description_edit = QPlainTextEdit()
         self.description_edit.setFixedHeight(110)
+        self.description_count = QLabel()
         form.addRow("Description:", self.description_edit)
+        form.addRow("", self.description_count)
 
         self.keywords_edit = QPlainTextEdit()
         self.keywords_edit.setFixedHeight(110)
@@ -196,6 +205,11 @@ class DetailDialog(QDialog):
 
         self.title_edit.textChanged.connect(self._update_counters)
         self.keywords_edit.textChanged.connect(self._update_counters)
+        # The editorial dateline counts towards the description's limit.
+        self.description_edit.textChanged.connect(self._update_counters)
+        self.editorial_check.toggled.connect(self._update_counters)
+        for edit in (self.city_edit, self.state_edit, self.country_edit):
+            edit.textChanged.connect(self._update_counters)
 
         # The widget values right after a photo is loaded, cleaned up the
         # same way as edits are. Changes are detected against this rather
@@ -275,13 +289,35 @@ class DetailDialog(QDialog):
         self._loaded_editorial = self.editorial_check.isChecked()
 
     @staticmethod
-    def _set_counter(label: QLabel, count: int, limit: int, over_hint: str) -> None:
-        over = count > limit
-        label.setText(f"{count} / {limit}" + (f" - {over_hint}" if over else ""))
-        label.setStyleSheet(OVER_LIMIT_STYLE if over else COUNTER_STYLE)
+    def _set_counter(
+        label: QLabel,
+        count: int,
+        limit: int,
+        over_hint: str,
+        minimum: int = 0,
+        under_hint: str = "",
+    ) -> None:
+        hint = ""
+        if count > limit:
+            hint = over_hint
+        elif 0 < count < minimum:  # an empty field is just not filled in yet
+            hint = under_hint
+        label.setText(f"{count} / {limit}" + (f" - {hint}" if hint else ""))
+        label.setStyleSheet(OVER_LIMIT_STYLE if hint else COUNTER_STYLE)
+
+    def _shutterstock_description(self) -> str:
+        """The description as it would be exported for Shutterstock."""
+        values = self.edited_values()
+        meta = self.state.current_meta
+        return build_shutterstock_description(
+            values.description,
+            values.location,
+            meta.date_created if meta else None,
+            self.editorial_check.isChecked(),
+        )
 
     def _update_counters(self) -> None:
-        # Warnings only - Adobe Stock's limits; nothing is blocked or trimmed.
+        # Warnings only - nothing is blocked or trimmed.
         self._set_counter(
             self.title_count,
             len(self.title_edit.text().strip()),
@@ -289,10 +325,18 @@ class DetailDialog(QDialog):
             "too long for Adobe Stock",
         )
         self._set_counter(
+            self.description_count,
+            len(self._shutterstock_description()),
+            SHUTTERSTOCK_MAX_DESCRIPTION_CHARS,
+            "too long for Shutterstock",
+        )
+        self._set_counter(
             self.keywords_count,
             len(parse_keywords(self.keywords_edit.toPlainText())),
             MAX_KEYWORDS,
             "Adobe Stock allows at most 49",
+            SHUTTERSTOCK_MIN_KEYWORDS,
+            f"Shutterstock needs at least {SHUTTERSTOCK_MIN_KEYWORDS}",
         )
 
     @staticmethod
