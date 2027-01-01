@@ -9,6 +9,7 @@ from openai import OpenAI, RateLimitError
 from PIL import Image
 from pydantic import BaseModel, Field
 
+from metajot.catalog import price_for_model
 from metajot.config import settings
 from metajot.location import (
     Location,
@@ -18,7 +19,7 @@ from metajot.location import (
 )
 from metajot.metadata import ImageMetadata, resolve_deterministic_location
 from metajot.sanitize import sanitize_shutterstock_description, sanitize_typography
-from metajot.usage import TokenUsage, price_for_model, usage_from_response
+from metajot.usage import TokenUsage, usage_from_response
 
 
 class AdobeStockCategory(str, Enum):
@@ -237,14 +238,12 @@ def generate_metadata(
     may only be named for editorial photos. Also
     returns the request's token usage and estimated cost.
     """
-    if not settings.ai.api_key:
-        raise ValueError(
-            "OpenAI API key is missing. Set it in Settings, or via the "
-            "OPENAI_API_KEY env var."
-        )
+    if problem := settings.ai.setup_problem():
+        raise ValueError(f"{problem} Open Settings to fix this.")
 
     client = OpenAI(
-        api_key=settings.ai.api_key,
+        # The SDK insists on a key, even for a local server without one.
+        api_key=settings.ai.api_key or "none",
         base_url=settings.ai.base_url,
     )
 
@@ -279,11 +278,18 @@ def generate_metadata(
                 messages=messages,
                 response_format=AIResponse,
             )
-            parsed = response.choices[0].message.parsed
+            message = response.choices[0].message
+            parsed = message.parsed
+            if parsed is None:
+                raise ValueError(
+                    message.refusal or "The AI model returned no metadata."
+                )
             # Priced by the model that actually answered (e.g. a dated
             # snapshot), unless prices are set in config.toml.
-            price = settings.ai.price_override or price_for_model(
-                response.model or settings.ai.model
+            price = (
+                settings.ai.price_override
+                or price_for_model(settings.ai.provider, response.model or "")
+                or price_for_model(settings.ai.provider, settings.ai.model)
             )
             usage = usage_from_response(response, price)
             parsed.title = _truncate_at_word_boundary(

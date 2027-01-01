@@ -25,13 +25,19 @@ Adobe Stock / Shutterstock compatible `.csv` upload sheets.
    uv sync
    ```
 
-3. **Enter your OpenAI API key** in the app: click **Settings...**, paste the key, and
-   optionally click **Test**. The key is stored in the operating system's credential store
+3. **Choose an AI provider and enter its API key** in the app: click **Settings...**, pick the
+   provider (OpenAI, Anthropic, Google Gemini, Mistral, xAI, OpenRouter, a local Ollama, or any
+   other OpenAI-compatible server via **Custom**), paste the key, pick a model, and
+   optionally click **Test**. Each provider's key, model and base URL are remembered, so you can
+   switch back and forth. **Update models and prices** downloads the current list from
+   [models.dev](https://models.dev); it never changes your settings. The key is stored in the operating system's credential store
    (Windows Credential Manager / macOS Keychain), not in a file. The other settings (model,
    base URL, max image size) are saved to a per-user `config.toml`
    (`%LOCALAPPDATA%\MetaJot\config.toml` on Windows).
 
-   Alternatively, set the `OPENAI_API_KEY` environment variable, which takes priority.
+   Alternatively, set the provider's environment variable, which takes priority:
+   `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY` or
+   `OPENROUTER_API_KEY`.
 
 ## Usage
 

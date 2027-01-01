@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 
 dependencies = [
     "exif>=1.6.1",
+    "httpx>=0.28.1",
     "iptcinfo3>=2.3.0",
     "keyring>=25.7.0",
     "openai>=2.26.0",

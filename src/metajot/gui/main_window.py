@@ -161,7 +161,7 @@ class MainWindow(QMainWindow):
         )
         self.export_btn.clicked.connect(self.export_csvs)
         self.settings_btn = QPushButton("Settings...")
-        self.settings_btn.setToolTip("OpenAI API key, model and other settings.")
+        self.settings_btn.setToolTip("AI provider, model, API key and other settings.")
         self.settings_btn.clicked.connect(self.open_settings)
         top_bar.addWidget(self.select_btn)
         top_bar.addWidget(self.recent_btn)
@@ -508,16 +508,15 @@ class MainWindow(QMainWindow):
             self._update_buttons()
 
     def start_processing(self) -> None:
-        if not settings.ai.api_key:
+        if problem := settings.ai.setup_problem():
             answer = QMessageBox.question(
                 self,
-                "No API key",
-                "An OpenAI API key is needed to process photos. Open Settings "
-                "to enter one?",
+                "AI not set up",
+                f"{problem} Open Settings?",
             )
             if answer != QMessageBox.StandardButton.Yes or not self.open_settings():
                 return
-            if not settings.ai.api_key:
+            if settings.ai.setup_problem():
                 return
 
         # Process in the order currently shown in the table.

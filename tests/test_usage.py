@@ -4,30 +4,12 @@ import pytest
 
 from metajot.config import load_config
 from metajot.usage import (
-    MODEL_PRICES,
     ModelPrice,
     TokenUsage,
     estimate_cost,
     format_cost,
-    price_for_model,
     usage_from_response,
 )
-
-
-def test_price_for_model_matches_longest_prefix():
-    assert price_for_model("gpt-5-mini") == MODEL_PRICES["gpt-5-mini"]
-    assert price_for_model("gpt-5-mini-2025-08-07") == MODEL_PRICES["gpt-5-mini"]
-    assert price_for_model("gpt-5") == MODEL_PRICES["gpt-5"]
-    assert price_for_model("gpt-4o-mini") == MODEL_PRICES["gpt-4o-mini"]
-    assert price_for_model("gpt-6-luna") == MODEL_PRICES["gpt-6-luna"]
-    # "gpt-5.4-mini" must not fall back to "gpt-5" (prefix needs a "-").
-    assert price_for_model("gpt-5.4-mini") == MODEL_PRICES["gpt-5.4-mini"]
-
-
-def test_price_for_model_unknown():
-    assert price_for_model("llava:13b") is None
-    # A prefix only counts up to a "-", so gpt-50 isn't priced as gpt-5.
-    assert price_for_model("gpt-50") is None
 
 
 def test_estimate_cost_prices_cached_input_separately():
@@ -67,7 +49,7 @@ def test_usage_from_response():
             completion_tokens_details=SimpleNamespace(reasoning_tokens=900),
         )
     )
-    usage = usage_from_response(response, MODEL_PRICES["gpt-5-mini"])
+    usage = usage_from_response(response, ModelPrice(0.25, 0.025, 2.00))
     assert usage.input_tokens == 2100
     assert usage.output_tokens == 1500
     assert usage.reasoning_tokens == 900
@@ -88,6 +70,14 @@ def test_usage_from_response_without_details():
     assert (usage.input_tokens, usage.output_tokens, usage.cost) == (10, 5, None)
 
 
+def test_usage_counts_reasoning_reported_only_in_the_total():
+    response = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=35)
+    )
+    usage = usage_from_response(response, None)
+    assert (usage.output_tokens, usage.reasoning_tokens) == (25, 20)
+
+
 def test_format_cost():
     assert format_cost(0.0031) == "$0.0031"
     assert format_cost(1.234) == "$1.23"
@@ -99,13 +89,7 @@ def test_short_text():
     assert TokenUsage(input_tokens=10, cost=None).short_text() == "10 tokens"
 
 
-@pytest.fixture
-def no_keyring(monkeypatch):
-    """Keeps load_config() away from the real credential store."""
-    monkeypatch.setattr("metajot.config.get_stored_api_key", lambda: None)
-
-
-def test_config_price_override(tmp_path, no_keyring):
+def test_config_price_override(tmp_path):
     user = tmp_path / "config.toml"
     user.write_text(
         "[ai]\ninput_price = 0.5\noutput_price = 3\n", encoding="utf-8"
@@ -116,7 +100,7 @@ def test_config_price_override(tmp_path, no_keyring):
     )
 
 
-def test_config_no_price_override_by_default(tmp_path, no_keyring):
+def test_config_no_price_override_by_default(tmp_path):
     config = load_config(
         project_config_path=tmp_path / "none.toml", user_path=tmp_path / "none2.toml"
     )

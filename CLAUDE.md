@@ -86,12 +86,19 @@ the table plus what's already embedded in the files, so a folder reopened later 
 used by `ai.py`, layering: built-in defaults (the default system prompt ships in
 [data/system_prompt.txt](src/metajot/data/system_prompt.txt)) < `./config.toml` (legacy,
 cwd-relative) < the per-user `config.toml` (`user_config_dir()`, e.g. `%LOCALAPPDATA%\MetaJot`).
-The API key comes from `OPENAI_API_KEY` > the OS credential store (`keyring`) > `api_key` in a
-config file. The GUI's `SettingsDialog` ([gui/settings_dialog.py](src/metajot/gui/settings_dialog.py))
+Model, base URL and API key are kept per AI provider (`[ai.providers.<id>]`; the providers are
+defined in [providers.py](src/metajot/providers.py)), and the older flat `[ai]` layout is converted
+by `_normalize_ai()`. The API key comes from the provider's env var (e.g. `OPENAI_API_KEY`) > the
+OS credential store (`keyring`, username `<id>_api_key`) > `api_key` in a config file.
+**[catalog.py](src/metajot/catalog.py)** holds the model list and prices: a snapshot in
+`data/models.json` (regenerate with `uv run python scripts/update_models.py`, e.g. before a
+release), or a newer `models.json` in the user config folder, downloaded from models.dev by
+"Update models and prices" in Settings. Updating it must never change the user's settings.
+ The GUI's `SettingsDialog` ([gui/settings_dialog.py](src/metajot/gui/settings_dialog.py))
 saves the key via `keyring` and the rest via `save_ai_settings()` (`tomli-w`), then calls
 `reload_settings()`, which updates `settings` in place. UI state (recent folders) goes in
 `state.json` next to the user config. `METAJOT_CONFIG_DIR` overrides the user config folder
-(tests use it, together with an in-memory keyring backend).
+(`tests/conftest.py` sets it for every test, together with an in-memory keyring backend).
 
 ### Gotchas
 
