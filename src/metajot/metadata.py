@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 
@@ -39,6 +40,9 @@ class ImageMetadata:
     iptc_country: Optional[str] = None
     # IPTC "date created" (CCYYMMDD), needed for editorial datelines.
     date_created: Optional[str] = None
+    # When the shutter was pressed, by the camera's clock ("2026-02-13 08:34"),
+    # from EXIF DateTimeOriginal. Given to the AI as context.
+    taken_at: Optional[str] = None
     # Adobe Stock has no standard metadata field for its category, so we
     # repurpose the legacy IPTC "category"/"supplemental category" datasets
     # (2:15 and 2:20) - unused elsewhere in this app - to keep it embedded
@@ -80,6 +84,15 @@ def _exif_datetime_to_iptc_date(exif_datetime: str) -> Optional[str]:
     date_part = exif_datetime.split(" ", 1)[0]
     digits = date_part.replace(":", "")
     return digits if len(digits) == 8 and digits.isdigit() else None
+
+
+def _exif_datetime_to_taken_at(exif_datetime: str) -> Optional[str]:
+    """Converts an EXIF "YYYY:MM:DD HH:MM:SS" value to "YYYY-MM-DD HH:MM"."""
+    try:
+        taken = datetime.strptime(exif_datetime.strip(" \0"), "%Y:%m:%d %H:%M:%S")
+    except ValueError:
+        return None
+    return taken.strftime("%Y-%m-%d %H:%M")
 
 
 def decode_iptc_value(value) -> Optional[str]:
@@ -166,6 +179,11 @@ def read_metadata(image_path: Path) -> ImageMetadata:
                     meta.location_data = f"Lat: {lat} {lat_ref}, Lon: {lon} {lon_ref}"
                     meta.gps_latitude = _dms_to_decimal(lat, lat_ref)
                     meta.gps_longitude = _dms_to_decimal(lon, lon_ref)
+
+                # Not falling back to "datetime", which is when the file was
+                # last edited.
+                if original := exif_img.get("datetime_original"):
+                    meta.taken_at = _exif_datetime_to_taken_at(original)
 
                 # Camera-original JPEGs (e.g. straight off a phone) often
                 # carry EXIF DateTimeOriginal but no IPTC "date created" -

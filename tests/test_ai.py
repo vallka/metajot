@@ -132,3 +132,17 @@ def test_user_prompt_includes_existing_metadata():
     assert "Current Title: Harbour" in prompt
     assert "Current Keywords: boat, sea" in prompt
     assert "Known Location: Edinburgh" in prompt
+
+
+def test_user_prompt_includes_when_the_photo_was_taken():
+    def prompt(**meta):
+        return build_user_prompt(ImageMetadata(**meta))
+
+    taken = "2026-02-13 08:34"
+    assert f"Photo Taken: {taken}" in prompt(taken_at=taken)
+    assert f"Photo Taken: {taken}" in prompt(taken_at=taken, date_created="20260213")
+    # A corrected date wins over the camera's clock.
+    corrected = prompt(taken_at=taken, date_created="20260301")
+    assert "Photo Taken: March 1, 2026" in corrected
+    assert "08:34" not in corrected
+    assert "Photo Taken" not in prompt()

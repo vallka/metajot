@@ -10,6 +10,7 @@ from metajot.location import Location
 from metajot.metadata import (
     ImageMetadata,
     _exif_datetime_to_iptc_date,
+    _exif_datetime_to_taken_at,
     read_metadata,
     resolve_deterministic_location,
     write_editorial_flag,
@@ -115,6 +116,12 @@ def test_exif_datetime_to_iptc_date():
     assert _exif_datetime_to_iptc_date("2026:09:14 19:55:43") == "20260914"
 
 
+def test_exif_datetime_to_taken_at():
+    assert _exif_datetime_to_taken_at("2026:09:14 19:55:43") == "2026-09-14 19:55"
+    assert _exif_datetime_to_taken_at("0000:00:00 00:00:00") is None
+    assert _exif_datetime_to_taken_at("    :  :     :  :  ") is None
+
+
 def test_exif_datetime_to_iptc_date_invalid_returns_none():
     assert _exif_datetime_to_iptc_date("not a date") is None
 
@@ -135,6 +142,7 @@ def test_read_metadata_falls_back_to_exif_date_when_no_iptc_date(image_copy):
 
     meta = read_metadata(image_copy)
     assert meta.date_created == "20260914"
+    assert meta.taken_at == "2026-09-14 19:55"
 
 
 def _clear_iptc_location(path):

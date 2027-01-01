@@ -133,8 +133,9 @@ class AIResponse(BaseModel):
         default=None,
         description=(
             "State/province/region of that place: the two-letter USPS "
-            "abbreviation for US states (e.g. NY), otherwise its name "
-            "(e.g. Scotland, Bavaria). Null if unknown."
+            "abbreviation for US states (e.g. NY), otherwise the name of the "
+            "top-level region, not a department or county (e.g. Scotland, "
+            "Bavaria, Auvergne-Rhône-Alpes). Null if unknown."
         ),
     )
     location_country: Optional[str] = Field(
@@ -202,6 +203,18 @@ def encode_image(image_path: Path, max_dimension: int) -> str:
         return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
+def _photo_taken(meta: ImageMetadata) -> Optional[str]:
+    """When the photo was taken, as precisely as is known."""
+    created = meta.date_created
+    if meta.taken_at and (
+        not created or meta.taken_at[:10].replace("-", "") == created
+    ):
+        return meta.taken_at
+    # A different "date created" is taken as a correction of the camera's
+    # clock, whose time isn't reliable then either.
+    return format_editorial_date(created) if created else None
+
+
 def build_user_prompt(current_meta: ImageMetadata, editorial: bool = False) -> str:
     """The text sent along with the image: the photo's usage (which decides
     whether brands may be named) and its existing metadata as context."""
@@ -212,6 +225,8 @@ def build_user_prompt(current_meta: ImageMetadata, editorial: bool = False) -> s
         context_lines.append(f"Current Description: {current_meta.description}")
     if current_meta.keywords:
         context_lines.append(f"Current Keywords: {', '.join(current_meta.keywords)}")
+    if taken := _photo_taken(current_meta):
+        context_lines.append(f"Photo Taken: {taken}")
     if current_meta.location_data:
         context_lines.append(f"Location Data: {current_meta.location_data}")
     existing_location = resolve_deterministic_location(current_meta)
